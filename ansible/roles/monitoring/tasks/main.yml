@@ -1,0 +1,78 @@
+---
+- name: Check whether AWS CLI v2 is installed
+  ansible.builtin.command: /usr/local/bin/aws --version
+  register: monitoring_awscli_check
+  changed_when: false
+  failed_when: false
+
+- name: Install AWS CLI v2
+  when: monitoring_awscli_check.rc != 0
+  block:
+    - name: Download AWS CLI v2 installer
+      ansible.builtin.get_url:
+        url: https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+        dest: /tmp/awscliv2.zip
+        mode: "0644"
+
+    - name: Unpack AWS CLI v2 installer
+      ansible.builtin.unarchive:
+        src: /tmp/awscliv2.zip
+        dest: /tmp
+        remote_src: true
+
+    - name: Run AWS CLI v2 installer
+      ansible.builtin.command: /tmp/aws/install --update
+      changed_when: true
+
+- name: Install the CloudWatch agent
+  # NOTE: GPG check is skipped for this one package; verify the signature manually for production use.
+  ansible.builtin.dnf:
+    name: "https://amazoncloudwatch-agent-{{ aws_region }}.s3.{{ aws_region }}.amazonaws.com/redhat/amd64/latest/amazon-cloudwatch-agent.rpm"
+    state: present
+    disable_gpg_check: true
+
+- name: Deploy CloudWatch agent configuration
+  ansible.builtin.template:
+    src: cloudwatch-agent.json.j2
+    dest: /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+    mode: "0644"
+  notify: Restart CloudWatch agent
+
+- name: Health-check settings
+  ansible.builtin.template:
+    src: health-check.env.j2
+    dest: /etc/default/health-check
+    owner: root
+    group: root
+    mode: "0640"
+
+- name: Install health-check script
+  ansible.builtin.copy:
+    src: health_check.sh
+    dest: /usr/local/bin/health_check.sh
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Install health-check systemd units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop: [health-check.service, health-check.timer]
+  notify: Reload systemd
+
+- name: Flush handlers so units exist before enabling
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable health-check timer
+  ansible.builtin.systemd_service:
+    name: health-check.timer
+    enabled: true
+    state: started
+
+- name: Enable CloudWatch agent
+  ansible.builtin.systemd_service:
+    name: amazon-cloudwatch-agent
+    enabled: true
+    state: started

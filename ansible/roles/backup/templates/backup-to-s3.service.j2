@@ -1,0 +1,9 @@
+[Unit]
+Description=Archive important directories and upload them to S3
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/backup_to_s3.sh
+NoNewPrivileges=true
+PrivateTmp=true

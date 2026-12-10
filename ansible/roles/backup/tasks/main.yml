@@ -1,0 +1,34 @@
+---
+- name: Backup settings
+  ansible.builtin.template:
+    src: backup-to-s3.env.j2
+    dest: /etc/default/backup-to-s3
+    owner: root
+    group: root
+    mode: "0640"
+
+- name: Install backup and restore-test scripts
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    owner: root
+    group: root
+    mode: "0750"
+  loop: [backup_to_s3.sh, restore_test.sh]
+
+- name: Install backup systemd units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop: [backup-to-s3.service, backup-to-s3.timer]
+  notify: Reload systemd
+
+- name: Flush handlers so units exist before enabling
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable daily backup timer
+  ansible.builtin.systemd_service:
+    name: backup-to-s3.timer
+    enabled: true
+    state: started

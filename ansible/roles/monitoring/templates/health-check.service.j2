@@ -1,0 +1,10 @@
+[Unit]
+Description=Host health and security check (alerts via SNS)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/health_check.sh
+StateDirectory=health-check
+NoNewPrivileges=true
+PrivateTmp=true

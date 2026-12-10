@@ -1,0 +1,6 @@
+[Unit]
+Description=CIS-style security audit report
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c '/usr/local/bin/audit_check.sh || true'

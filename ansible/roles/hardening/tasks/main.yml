@@ -1,0 +1,130 @@
+---
+- name: Install base security packages
+  ansible.builtin.dnf:
+    name:
+      - epel-release
+      - dnf-automatic
+      - policycoreutils-python-utils
+      - chrony
+      - unzip
+      - curl
+      - tar
+      - openssl
+    state: present
+
+- name: Install fail2ban (from EPEL)
+  ansible.builtin.dnf:
+    name: fail2ban
+    state: present
+
+- name: Apply all pending security updates
+  ansible.builtin.dnf:
+    name: "*"
+    state: latest
+    security: true
+    update_cache: true
+  tags: [updates]
+
+- name: Configure unattended security updates
+  ansible.builtin.lineinfile:
+    path: /etc/dnf/automatic.conf
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+  loop:
+    - { regexp: '^\s*upgrade_type\s*=', line: 'upgrade_type = security' }
+    - { regexp: '^\s*apply_updates\s*=', line: 'apply_updates = yes' }
+
+- name: Enable unattended security update timer
+  ansible.builtin.systemd_service:
+    name: dnf-automatic-install.timer
+    enabled: true
+    state: started
+
+- name: Enable time synchronisation
+  ansible.builtin.systemd_service:
+    name: chronyd
+    enabled: true
+    state: started
+
+- name: Keep SELinux enforcing
+  ansible.posix.selinux:
+    policy: targeted
+    state: enforcing
+
+- name: Install login banner
+  ansible.builtin.copy:
+    dest: /etc/issue.net
+    mode: "0644"
+    content: |
+      Authorised access only. Activity on this system is monitored and logged.
+
+- name: Deploy SSH hardening drop-in (00- prefix so it wins over cloud-init)
+  ansible.builtin.template:
+    src: sshd_hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart sshd
+
+- name: Validate sshd configuration before restarting (prevents lock-out)
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+
+- name: Apply sshd changes now
+  ansible.builtin.meta: flush_handlers
+
+- name: Deploy kernel/network hardening (sysctl)
+  ansible.builtin.template:
+    src: sysctl_hardening.conf.j2
+    dest: /etc/sysctl.d/99-hardening.conf
+    mode: "0644"
+  notify: Reload sysctl
+
+- name: Disable rarely used filesystem kernel modules
+  ansible.builtin.lineinfile:
+    path: /etc/modprobe.d/hardening.conf
+    line: "install {{ item }} /bin/false"
+    create: true
+    mode: "0644"
+  loop: [cramfs, freevxfs, jffs2, hfs, hfsplus]
+
+- name: Enforce password quality policy
+  ansible.builtin.lineinfile:
+    path: /etc/security/pwquality.conf
+    regexp: "^\\s*#?\\s*{{ item.key }}\\s*="
+    line: "{{ item.key }} = {{ item.value }}"
+  loop:
+    - { key: minlen, value: 12 }
+    - { key: minclass, value: 3 }
+    - { key: maxrepeat, value: 3 }
+
+- name: Enforce password ageing defaults
+  ansible.builtin.lineinfile:
+    path: /etc/login.defs
+    regexp: "^{{ item.key }}\\s"
+    line: "{{ item.key }}\t{{ item.value }}"
+  loop:
+    - { key: PASS_MAX_DAYS, value: 90 }
+    - { key: PASS_MIN_DAYS, value: 1 }
+    - { key: PASS_WARN_AGE, value: 7 }
+
+- name: Disable cockpit web console if present
+  ansible.builtin.systemd_service:
+    name: cockpit.socket
+    enabled: false
+    state: stopped
+  failed_when: false
+
+- name: Configure fail2ban
+  ansible.builtin.template:
+    src: jail.local.j2
+    dest: /etc/fail2ban/jail.local
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: Enable fail2ban
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    enabled: true
+    state: started

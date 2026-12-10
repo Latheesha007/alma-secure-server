@@ -1,0 +1,63 @@
+# Managed by Ansible - do not edit by hand
+user nginx;
+worker_processes auto;
+error_log /var/log/nginx/error.log warn;
+pid /run/nginx.pid;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include       /etc/nginx/mime.types;
+    default_type  application/octet-stream;
+    access_log    /var/log/nginx/access.log;
+
+    server_tokens off;
+    sendfile on;
+    keepalive_timeout 15;
+    client_max_body_size 1m;
+
+    limit_req_zone $binary_remote_addr zone=perip:10m rate=10r/s;
+
+    # HTTP -> HTTPS
+    server {
+        listen 80 default_server;
+        server_name _;
+        return 301 https://$host$request_uri;
+    }
+
+    server {
+        listen 443 ssl default_server;
+        http2 on;
+        server_name _;
+
+        ssl_certificate     /etc/pki/tls/certs/{{ project_name }}.crt;
+        ssl_certificate_key /etc/pki/tls/private/{{ project_name }}.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_prefer_server_ciphers off;
+        ssl_session_timeout 1d;
+        ssl_session_cache shared:SSL:10m;
+        ssl_session_tickets off;
+
+        add_header X-Frame-Options "DENY" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'" always;
+
+        root /usr/share/nginx/html;
+        index index.html;
+
+        location / {
+            limit_req zone=perip burst=20 nodelay;
+            try_files $uri $uri/ =404;
+        }
+
+        location = /health {
+            access_log off;
+            default_type text/plain;
+            return 200 "ok\n";
+        }
+    }
+}

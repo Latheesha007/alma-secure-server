@@ -1,0 +1,28 @@
+---
+project_name: alma-secure-server
+
+# Ports allowed to listen on non-loopback interfaces (used by the health + audit scripts)
+allowed_tcp_ports: [22, 80, 443]
+firewall_services: [ssh, http, https]
+
+# fail2ban
+f2b_bantime: 3600
+f2b_findtime: 600
+f2b_maxretry: 4
+
+# Health-check thresholds (alerts go to SNS)
+health_cpu_pct: 85
+health_mem_pct: 85
+health_disk_pct: 80
+health_failed_ssh_5min: 10
+health_alert_cooldown_seconds: 3600
+
+# Backups
+backup_paths:
+  - /etc
+  - /home
+  - /usr/share/nginx/html
+backup_local_retention_days: 3
+
+# CloudWatch Logs retention (keep low to stay inside the free allowance)
+cloudwatch_log_retention_days: 7

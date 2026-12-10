@@ -1,0 +1,41 @@
+---
+- name: Install nginx
+  ansible.builtin.dnf:
+    name: nginx
+    state: present
+
+- name: Generate self-signed TLS certificate (replace with Let's Encrypt for a real domain)
+  ansible.builtin.command: >
+    openssl req -x509 -nodes -days 365 -newkey rsa:2048
+    -keyout /etc/pki/tls/private/{{ project_name }}.key
+    -out /etc/pki/tls/certs/{{ project_name }}.crt
+    -subj "/CN={{ inventory_hostname }}"
+  args:
+    creates: /etc/pki/tls/certs/{{ project_name }}.crt
+
+- name: Restrict private key permissions
+  ansible.builtin.file:
+    path: /etc/pki/tls/private/{{ project_name }}.key
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Deploy hardened nginx.conf
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/nginx.conf
+    mode: "0644"
+    validate: /usr/sbin/nginx -t -c %s
+  notify: Reload nginx
+
+- name: Deploy landing page
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: /usr/share/nginx/html/index.html
+    mode: "0644"
+
+- name: Enable and start nginx
+  ansible.builtin.systemd_service:
+    name: nginx
+    enabled: true
+    state: started

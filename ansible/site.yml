@@ -1,0 +1,36 @@
+---
+- name: Harden, monitor and back up an AlmaLinux server
+  hosts: alma
+  become: true
+  gather_facts: true
+
+  roles:
+    - { role: hardening, tags: [hardening] }
+    - { role: firewall, tags: [firewall] }
+    - { role: auditd, tags: [auditd] }
+    - { role: nginx, tags: [nginx] }
+    - { role: monitoring, tags: [monitoring] }      # also installs AWS CLI (needed by backup)
+    - { role: backup, tags: [backup] }
+    - { role: security_audit, tags: [audit] }
+
+  post_tasks:
+    - name: Run the security audit
+      ansible.builtin.command: /usr/local/bin/audit_check.sh
+      register: audit_result
+      changed_when: false
+      failed_when: audit_result.rc not in [0, 1]
+      tags: [audit]
+
+    - name: Show the audit report
+      ansible.builtin.debug:
+        msg: "{{ audit_result.stdout_lines }}"
+      tags: [audit]
+
+    - name: Save the audit report locally (reports/)
+      ansible.builtin.copy:
+        content: "{{ audit_result.stdout }}\n"
+        dest: "{{ playbook_dir }}/../reports/audit-{{ inventory_hostname }}.txt"
+        mode: "0644"
+      delegate_to: localhost
+      become: false
+      tags: [audit]

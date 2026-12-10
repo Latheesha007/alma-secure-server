@@ -1,0 +1,16 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+.terraform.lock.hcl.bak
+ansible/inventory.ini
+reports/
+*.pem
+*.key
+.vault_pass
+
+# Terraform plan files
+tfplan
+*.tfplan
+plan.txt
+terraform/fplan

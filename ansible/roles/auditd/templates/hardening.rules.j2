@@ -1,0 +1,12 @@
+# Managed by Ansible - do not edit by hand
+-w /etc/passwd -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/sudoers -p wa -k sudoers
+-w /etc/sudoers.d/ -p wa -k sudoers
+-w /etc/ssh/sshd_config -p wa -k sshd_config
+-w /etc/ssh/sshd_config.d/ -p wa -k sshd_config
+-w /var/log/lastlog -p wa -k logins
+-w /var/log/btmp -p wa -k logins
+-w /etc/selinux/ -p wa -k selinux_change
+-a always,exit -F arch=b64 -S adjtimex,settimeofday,clock_settime -k time_change
