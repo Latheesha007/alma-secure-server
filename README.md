@@ -1,8 +1,8 @@
 # Alma Secure Server: Linux Hardening, Monitoring and Backup Automation on AWS
+A hands-on Cloud & DevOps project focused on Linux server security, infrastructure automation, monitoring, and backup. Built using Terraform, Ansible, Bash, AWS services, and GitHub Actions.
 
-One command builds an AWS server and turns a fresh **AlmaLinux 9** machine into a hardened, monitored,
-backed-up web server. Built with **Terraform + Ansible + Bash + systemd**, and designed to run inside the
-**AWS Free Tier credits** (one `t3.micro`, no load balancer, no NAT gateway, no EKS).
+This repository contains infrastructure code, security-hardening playbooks, automation scripts, and CI validation workflows. AWS deployment is optional and has not been performed.
+
 
 ## What you get
 
