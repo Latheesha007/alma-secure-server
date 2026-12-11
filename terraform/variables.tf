@@ -48,7 +48,11 @@ variable "private_key_path" {
   type        = string
   default     = "~/.ssh/id_ed25519"
 }
-
+variable "key_pair_name" {
+  description = "Existing AWS EC2 key pair name"
+  type        = string
+  default     = "web server - key"
+}
 variable "backup_retention_days" {
   description = "Days before backup objects expire in S3"
   type        = number

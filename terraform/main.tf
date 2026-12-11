@@ -69,7 +69,7 @@ resource "aws_subnet" "public" {
   vpc_id                  = aws_vpc.main.id
   cidr_block              = "10.20.1.0/24"
   availability_zone       = data.aws_availability_zones.available.names[0]
-  map_public_ip_on_launch = true
+  map_public_ip_on_launch = false
   tags                    = { Name = "${local.name}-public" }
 }
 
@@ -258,18 +258,22 @@ resource "aws_iam_instance_profile" "server" {
 }
 
 # ---------------------------------------------------------------- EC2
-resource "aws_key_pair" "admin" {
-  key_name   = "${local.name}-key"
-  public_key = file(pathexpand(var.public_key_path))
+data "aws_key_pair" "admin" {
+  key_name = var.key_pair_name
 }
 
 resource "aws_instance" "server" {
-  ami                    = data.aws_ami.alma.id
-  instance_type          = var.instance_type
-  subnet_id              = aws_subnet.public.id
-  vpc_security_group_ids = [aws_security_group.server.id]
-  key_name               = aws_key_pair.admin.key_name
-  iam_instance_profile   = aws_iam_instance_profile.server.name
+  ami                         = data.aws_ami.alma.id
+  instance_type               = var.instance_type
+  associate_public_ip_address = false
+  subnet_id                   = aws_subnet.public.id
+  vpc_security_group_ids      = [aws_security_group.server.id]
+  key_name                    = data.aws_key_pair.admin.key_name
+  iam_instance_profile        = aws_iam_instance_profile.server.name
+  credit_specification {
+    cpu_credits = "standard"
+  }
+
 
   metadata_options {
     http_endpoint               = "enabled"
@@ -291,57 +295,18 @@ resource "aws_instance" "server" {
   }
 }
 
-# ---------------------------------------------------------------- CloudWatch alarms
-resource "aws_cloudwatch_metric_alarm" "cpu_high" {
-  alarm_name          = "${local.name}-cpu-high"
-  alarm_description   = "CPU above 80% for 10 minutes"
-  namespace           = "AWS/EC2"
-  metric_name         = "CPUUtilization"
-  dimensions          = { InstanceId = aws_instance.server.id }
-  statistic           = "Average"
-  period              = 300
-  evaluation_periods  = 2
-  threshold           = 80
-  comparison_operator = "GreaterThanThreshold"
-  alarm_actions       = [aws_sns_topic.alerts.arn]
-  ok_actions          = [aws_sns_topic.alerts.arn]
-}
 
-resource "aws_cloudwatch_metric_alarm" "status_check" {
-  alarm_name          = "${local.name}-status-check-failed"
-  alarm_description   = "EC2 status check failed"
-  namespace           = "AWS/EC2"
-  metric_name         = "StatusCheckFailed"
-  dimensions          = { InstanceId = aws_instance.server.id }
-  statistic           = "Maximum"
-  period              = 60
-  evaluation_periods  = 2
-  threshold           = 0
-  comparison_operator = "GreaterThanThreshold"
-  alarm_actions       = [aws_sns_topic.alerts.arn]
-}
 
-resource "aws_cloudwatch_metric_alarm" "mem_high" {
-  alarm_name          = "${local.name}-memory-high"
-  alarm_description   = "Memory above 85% (custom metric from the CloudWatch agent)"
-  namespace           = var.project_name
-  metric_name         = "mem_used_percent"
-  dimensions          = { InstanceId = aws_instance.server.id }
-  statistic           = "Average"
-  period              = 300
-  evaluation_periods  = 2
-  threshold           = 85
-  comparison_operator = "GreaterThanThreshold"
-  treat_missing_data  = "notBreaching"
-  alarm_actions       = [aws_sns_topic.alerts.arn]
-}
+
+
+
 
 # ---------------------------------------------------------------- Ansible inventory (generated)
 resource "local_file" "ansible_inventory" {
   filename        = "${path.module}/../ansible/inventory.ini"
   file_permission = "0640"
   content = templatefile("${path.module}/inventory.tftpl", {
-    public_ip        = aws_instance.server.public_ip
+    private_ip       = aws_instance.server.private_ip
     private_key_path = pathexpand(var.private_key_path)
     aws_region       = var.aws_region
     backup_bucket    = aws_s3_bucket.backup.id
