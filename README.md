@@ -81,7 +81,7 @@ docs/             architecture.md, resume-bullets.md
 .github/workflows CI pipeline
 ```
 
-## Known limitations (be honest about these in interviews)
+## Known limitations 
 
 - Self-signed TLS certificate; use Let's Encrypt (certbot) if you attach a domain.
 - Single instance: no high availability. A production design would add an ALB and Auto Scaling.
