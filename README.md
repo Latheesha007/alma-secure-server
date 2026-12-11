@@ -41,7 +41,7 @@ Then:
 2. Visit the `web_url` output (the certificate is self-signed, so the browser warns).
 3. Read `reports/audit-<ip>.txt` for the hardening score.
 
-## Demo and verification (take screenshots for your README/portfolio)
+## Demo and verification 
 
 ```bash
 ssh -i ~/.ssh/id_ed25519 ec2-user@<ip>
